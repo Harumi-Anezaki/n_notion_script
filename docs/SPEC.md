@@ -1,17 +1,37 @@
 # SPEC.md — 実装仕様書（事実ベース）
 
-対象バージョン: `script.user.js` v6.6
+対象バージョン: `script.user.js` v7.1.1（`src/` の8機能を `build.js` でまとめたもの）
 
-## 1. 動作対象・権限メタデータ
+## 1. 構成・動作対象・権限
+
+### 1.1 ビルド（`node build.js`）
+- `src/*.user.js` をすべて読み、先頭のメタデータを外して、1本の `script.user.js` にまとめる。Node.js の標準機能だけを使い、依存パッケージはない。
+- `@match`・`@grant`・`@connect` は、各ファイルの値を重複なしで合わせる（`@grant none` は除く）。全体の `@run-at` は `document-start`。
+- 各機能は `src/runtime.js` の `runFeature` が起動する。開いた URL がその機能の `@match` に合う時だけ、オンになっていれば、その機能の `@run-at` の時機に動く。`document-end`・`document-idle`・指定なしは、`DOMContentLoaded` の時に動く。
+- 1つの機能が開始時にエラーを出しても、コンソールに記録し、ほかの機能は続ける。
+- メタデータや `@match` がないファイル、対応していない項目（`@require` など）があるファイルでは、出力せずにエラーで止まる。
+
+### 1.2 機能ごとの動作対象
+
+| 機能（`src/`） | `@match` | `@run-at` | 仕様 |
+| :--- | :--- | :--- | :--- |
+| `macro_notionAI` | `https://app.notion.com/*`<br>`https://aif.notion.so/*`<br>`https://www.notion.so/*` | `document-start` | 2.1〜2.4 |
+| `printing` | `https://app.notion.com/*` | `document-idle` | 2.5 |
+| `table_of_contents` | `https://app.notion.com/*` | `document-idle` | 2.6 |
+| `tree` | `https://app.notion.com/*` | `document-start` | 2.7 |
+| `sidebar` | `https://app.notion.com/*` | 指定なし | 2.8 |
+| `Hide_Element` | `https://app.notion.com/*` | `document-body` | 2.9 |
+| `toggle` | `https://app.notion.com/*`<br>`https://www.notion.so/*` | 指定なし | 2.10 |
+| `Scheduled_Execution_of_AI_Agents` | `https://app.notion.com/agent/*`<br>`https://www.notion.so/agent/*` | 指定なし | 2.11 |
+
+### 1.3 権限
 
 | メタデータ | 設定値 | 用途 |
 | :--- | :--- | :--- |
-| `@name` | `保存･マクロ_notionAI` | スクリプト表示名 |
-| `@match` | `https://app.notion.com/*`<br>`https://aif.notion.so/*`<br>`https://www.notion.so/*` | Notion Web アプリおよび Notion AI フレーム |
-| `@run-at` | `document-start` | 初期描画前からの DOM 監視準備 |
 | `@grant` | `GM_xmlhttpRequest` | CORS 制約を回避した Notion 公式 API 呼び出し |
-| `@grant` | `GM_setValue` / `GM_getValue` / `GM_deleteValue` | APIキーとデータベース ID の保存・読み出し・削除 |
-| `@grant` | `GM_registerMenuCommand` | Tampermonkey メニューへの設定項目の登録 |
+| `@grant` | `GM_setValue` / `GM_getValue` / `GM_deleteValue` | APIキー、データベース ID、機能のオン・オフ、定期実行の状態の保存・読み出し・削除 |
+| `@grant` | `GM_registerMenuCommand` | Tampermonkey メニューへの項目の登録 |
+| `@grant` | `GM_addStyle` | 目次・ツリー線・サイドバーの CSS の追加 |
 | `@connect` | `api.notion.com` | Notion REST API エンドポイント通信許可 |
 
 ---
@@ -78,19 +98,61 @@
   - データベース ID: 32桁の ID（ハイフンの有無は問わない）またはデータベースの URL を受け付け、ハイフンなしの小文字に揃えて保存する。
 - **Tampermonkey メニュー**: `Notion APIキーを設定／変更`、`Notion データベースIDを設定／変更`、`Notion APIキーを削除`（確認あり）の3項目。埋め込みフレームでの重複を避けるため、最上位のページでだけ登録する。
 
+### 2.5 PDF 印刷（`printing`）
+- Tampermonkey メニューの `📄 PDF印刷 (カスタム)` で始める。
+- ページの最下部まで自動でスクロールして全体を読み込ませた後、印刷用の CSS（A4、余白は上下 5mm・左右 0mm）を入れて、ブラウザの印刷画面を開く。サイドバーと上部バーなどは印刷しない。
+- 高さ100px以上の画像と SVG（Mermaid 図など）は、50px ごとに分けて、ページの境目で途中から次のページへ続くようにする。
+- 印刷画面が閉じたら、CSS と分けた画像を元に戻す。
+
+### 2.6 目次（`table_of_contents`）
+- `Ctrl + ]` で、右上に見出し（H1〜H3）の一覧を表示・非表示する。項目を押すと、その見出しまでスクロールし、URL のハッシュも変える。
+- Notion 標準の、カーソルを合わせると出る目次は表示しない。
+
+### 2.7 ツリー線（`tree`）
+- 箇条書き・番号付きリスト・ToDo・トグルの親子を線で結ぶ。本文が変わると、最後の変更から1秒後に描き直す。
+- 描き直すたびにコンソールを消し、判定結果の表を出力する。
+
+### 2.8 サイドバーのプレビュー防止（`sidebar`）
+- 閉じたサイドバー（幅 0px）が、カーソルを合わせた時に一時的に出るのを CSS で防ぐ。開いたサイドバーには影響しない。
+
+### 2.9 使わない項目の非表示（`Hide_Element`）
+- サイドバーなど: Notion AI の無料応答の案内、ホーム、Notion AI、カレンダーなどの下部ツールバー、マーケットプレイス、ミーティング、右下の Notion AI ボタン。
+- 右上の「...」メニュー: フォント選択、複製、別ページへ移動、翻訳、更新一覧・アナリティクス、通知設定、Windowsアプリで開く。
+- 多くの項目は日本語の文言で見分けるため、Notion の表示言語が日本語の時だけ隠れる。
+
+### 2.10 トグルの一括開閉（`toggle`）
+- `Alt + A` でページ内の閉じたトグルをすべて開き、`Alt + S` で開いたトグルをすべて閉じる。対象は `svg.arrowCaretDownFillSmall` を持つ開閉ボタンだけ。
+
+### 2.11 エージェントの定期実行（`Scheduled_Execution_of_AI_Agents`）
+- Tampermonkey メニューの `▶️ 自動ループを開始` で始め、`⏹️ 自動ループを停止` で止める。
+- 入力欄に「実行して」と入れて送信し、30〜40秒のランダムな間隔で繰り返す。動いている間は、チャットなどの履歴を隠す。
+- 5〜10回のランダムな回数ごとにページを再読み込みし、5秒後に自動で再開する。
+- メニューは、エージェントの URL を直接開いたか、再読み込みした時に出る。Notion 内の移動だけでは出ないことがある。
+
+### 2.12 機能のオン・オフ（`src/runtime.js`）
+- Tampermonkey メニューの `⚙️ 機能のオン・オフ` で、8機能のスイッチが並ぶ設定画面を開く。メニューは最上位のページでだけ登録する。
+- 切り替えはすぐに保存され、ページを再読み込みすると反映される。画面の `再読み込み` ボタンでも反映できる。`閉じる` または Esc で閉じる。
+- 初めはすべてオン。オフにした機能は起動しないため、その機能のボタン、ショートカット、メニュー項目も出ない。
+- 定期実行をオフにすると、実行中の記録（`AUTO_LOOP_IS_RUNNING`）も消す。動いているループは次の送信の前に止まり、オンに戻しても自動では再開しない。
+- 画面は Shadow DOM の中の `dialog` で作り、Notion の CSS やショートカットと干渉させない。`body.dark` の時は暗い配色にする。
+
 ---
 
-## 3. 設定・ストレージ項目（現状 v6.6）
+## 3. 設定・ストレージ項目
 
 | 項目 | 現在の保存場所 | 備考 |
 | :--- | :--- | :--- |
 | Notion API キー | Tampermonkey ストレージ（`notion_api_key`） | 初期値なし。コードには書かない |
 | 保存先 Database ID | Tampermonkey ストレージ（`notion_database_id`） | 初期値なし。コードには書かない |
+| 機能のオン・オフ | Tampermonkey ストレージ（`feature_off_<機能名>`） | オフの機能だけを `true` で記録する。初期値はすべてオン |
+| 定期実行の状態 | Tampermonkey ストレージ（`AUTO_LOOP_IS_RUNNING` / `AUTO_LOOP_CURRENT_COUNT` / `AUTO_LOOP_TARGET_COUNT`） | 実行中か・今の回数・再読み込みまでの回数 |
 | 過去ターン非表示状態 | `localStorage` (`notion_ai_macro_hid`) | `'1'`（有効）または `'0'`（無効・デフォルト） |
 
 ---
 
-## 4. 既知の制限（現状 v6.6）
+## 4. 既知の制限（チャットの保存）
+
+ほかの機能の既知の不具合は `docs/DECISIONS.md` にある。
 
 - リスト項目・表のセル・見出し・引用が100要素を超えると、100要素目以降は装飾とリンクが外れ、文字だけが残る。
 - 2,000文字を超えるリスト項目・表のセル・見出し・引用は、先頭の2,000文字だけが保存される。
