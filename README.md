@@ -4,6 +4,14 @@
 
 A Tampermonkey userscript that combines eight features to make Notion easier to use. It adds saving of Notion AI chats, PDF printing, a table of contents, tree lines for lists and more.
 
+<!-- readme-demo:demo:start -->
+
+![Saving an AI chat to a Notion database with the Sync button](docs/images/demo.gif)
+
+*Recorded on a sample page.*
+
+<!-- readme-demo:demo:end -->
+
 ## Features
 
 ### Notion AI chat

@@ -4,6 +4,14 @@
 
 这是一个 Tampermonkey 用户脚本，将八项让 Notion 更好用的功能合并为一个脚本，可添加 Notion AI 对话保存、PDF 打印、目录、列表树状线等功能。
 
+<!-- readme-demo:demo:start -->
+
+![使用 Sync 按钮将 AI 对话保存到 Notion 数据库](docs/images/demo.gif)
+
+*在示例页面上录制。*
+
+<!-- readme-demo:demo:end -->
+
 ## 主要功能
 
 ### Notion AI 对话

@@ -27,7 +27,9 @@
 ├── docs/
 │   ├── SPEC.md         # 実装済み機能の事実ベース仕様書
 │   ├── DECISIONS.md    # 設計判断ログ・技術的負債メモ・Non-Goals
-│   └── VERIFY.md       # 変更後のスモークテスト・シークレット検査手順
+│   ├── VERIFY.md       # 変更後のスモークテスト・シークレット検査手順
+│   ├── demo/          # README のデモ GIF を録画するシナリオと見本ページ
+│   └── images/        # README に載せる画像（demo.gif）
 ├── README.md           # 英語版 README
 ├── README.ja.md        # 日本語版 README
 └── README.zh-CN.md     # 簡体字中国語版 README

@@ -4,6 +4,14 @@
 
 Notion を使いやすくする8つの機能を、1本にまとめた Tampermonkey ユーザースクリプトです。Notion AI の会話の保存、PDF 印刷、目次、リストのツリー線などを追加します。
 
+<!-- readme-demo:demo:start -->
+
+![Sync ボタンで AI の会話を Notion データベースに保存する様子](docs/images/demo.gif)
+
+*見本のページで録画しています。*
+
+<!-- readme-demo:demo:end -->
+
 ## 主な機能
 
 ### Notion AI のチャット
